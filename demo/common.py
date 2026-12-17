@@ -29,7 +29,13 @@ CITATIONS = [
 ]
 SOURCE_SHORT = ("Nguồn dữ liệu: khảo sát người dân Hà Nội 2021 (UTM-Hanoi) – Kieu et al. (2024), Scientific Data 11:104, "
                 "doi 10.1038/s41597-024-02950-9; bộ dữ liệu trên [OSF](https://doi.org/10.17605/OSF.IO/497US), "
-                "CC BY 4.0.")
+                "CC BY 4.0. Xe buýt: [GTFS Hà Nội](https://datacatalog.worldbank.org/search/dataset/0038236) "
+                "(World Bank, CC BY 4.0). Bản đồ: © [OpenStreetMap](https://www.openstreetmap.org/copyright).")
+# Dữ liệu phụ (hướng A, 16/12/2026): lịch xe buýt Hà Nội dạng GTFS. Chỉ dùng để tra cứu tuyến ở chế độ Người dùng,
+# KHÔNG dùng để huấn luyện mô hình.
+CITATION_BUS = ("World Bank (2020). *GTFS – Hanoi, Vietnam* (morning, midday, afternoon) [bộ dữ liệu, 3 file "
+                "hanoi_gtfs_am/md/pm.zip; lịch năm 2018, do Arup lập]. World Bank Data Catalog, mã 0038236. "
+                "https://datacatalog.worldbank.org/search/dataset/0038236. Giấy phép CC BY 4.0, truy cập ngày 16/12/2026.")
 # Thông tin nhóm, hiển thị ở footer của web
 COURSE = "Kho dữ liệu và khai phá dữ liệu (CTH603)"
 CLASS_NAME = "Lớp CTHT33"
@@ -38,6 +44,12 @@ MEMBERS = ["Lê Nguyễn Bảo Ngọc", "Trần Thị Thanh Hằng"]
 ART_DIR = os.path.join(HERE, "artifacts")
 MODELS_PATH = os.path.join(ART_DIR, "models.joblib")
 REPORT_PATH = os.path.join(ART_DIR, "report.json")
+# Bản sao mô hình gốc (lần chạy chỉ dùng dữ liệu khảo sát), tạo ở lần huấn luyện lại đầu tiên để khôi phục được
+ART_ORIG_DIR = os.path.join(ART_DIR, "goc_chi_khao_sat")
+GTFS_DIR = os.path.join(HERE, "data", "gtfs")
+BUS_PATH = os.path.join(ART_DIR, "bus.joblib")  # do prepare_gtfs.py tạo từ GTFS_DIR
+# Dữ liệu người dùng nhập ở chế độ Người dùng (mỗi dòng một chuyến đi có phương tiện thực tế = nhãn)
+USER_LOG_PATH = os.path.join(HERE, "data", "du_lieu_nguoi_dung.csv")
 
 TARGET = "phuong_tien"
 LABELS = ["Xe máy", "Ô tô", "Xe đạp / xe điện", "Đi bộ", "Công cộng + taxi"]  # 5 nhãn, chốt 14/11/2026
@@ -89,6 +101,50 @@ ID_COLS = ["rowid", "id", "index"]
 LEAK = {"travtime": "thời gian chuyến đi (phụ thuộc phương tiện)",
         "reason": "lý do chọn phương tiện hiện tại (hỏi sau khi đã chọn)",
         "freq_car, freq_motob, freq_ebike, freq_bike, freq_taxi, freq_bus": "tần suất dùng từng loại xe"}
+
+
+# ---- Chế độ Người dùng (hướng A, 16/12/2026)
+# Khung giờ cao điểm: QUY ƯỚC CỦA NHÓM (dữ liệu khảo sát không có giờ đi; lịch GTFS không phản ánh kẹt xe).
+# Đây là luật bổ sung, không phải kết quả khai phá dữ liệu. Đơn vị: giờ thập phân (6.5 = 6:30).
+PEAKS = [("Cao điểm sáng", 6.5, 9.0), ("Cao điểm chiều", 16.5, 19.0)]
+# Khung giờ của 3 file GTFS (giờ xuất bến của chuyến đầu - chuyến cuối trong file)
+BUS_PERIODS = [("am", 6.5, 9.5), ("md", 9.5, 16.5), ("pm", 16.5, 20.5)]
+WALK_M_PER_MIN = 75   # tốc độ đi bộ khoảng 4,5 km/h
+MAX_WALK_M = 600      # đi bộ tối đa tới trạm (đường chim bay)
+# Một số địa điểm quen thuộc ở nội đô Hà Nội để chọn nhanh (tọa độ gần đúng, lấy từ OpenStreetMap)
+PLACES = {
+    "Hồ Hoàn Kiếm": (21.0287, 105.8524), "Ga Hà Nội": (21.0245, 105.8413),
+    "Lăng Chủ tịch Hồ Chí Minh": (21.0368, 105.8347), "Văn Miếu – Quốc Tử Giám": (21.0293, 105.8355),
+    "Chợ Đồng Xuân": (21.0381, 105.8494), "Bệnh viện Bạch Mai": (21.0006, 105.8409),
+    "Đại học Bách khoa Hà Nội": (21.0050, 105.8434), "Times City": (20.9955, 105.8686),
+    "Bến xe Mỹ Đình": (21.0283, 105.7782),
+}
+HANOI_CENTER = (21.0245, 105.8412)
+USER_LOG_COLS = ["thoi_diem_luu", "gio_di", "khung_gio", "diem_di_lat", "diem_di_lon", "diem_den_lat", "diem_den_lon",
+                 "khoang_cach_km", *FEATURES, "goi_y_mo_hinh", "xac_suat_mo_hinh", "goi_y_he_thong", TARGET]
+
+
+def haversine_km(lat1, lon1, lat2, lon2):
+    """Khoảng cách đường chim bay (km) giữa 2 điểm, cùng cách tính với cột OD_dist của bộ khảo sát.
+    Nhận số hoặc mảng numpy."""
+    lat1, lon1, lat2, lon2 = map(np.radians, (lat1, lon1, lat2, lon2))
+    a = np.sin((lat2 - lat1) / 2) ** 2 + np.cos(lat1) * np.cos(lat2) * np.sin((lon2 - lon1) / 2) ** 2
+    return 6371.0 * 2 * np.arcsin(np.sqrt(a))
+
+
+def dist_band(km):
+    """Đổi quãng đường (km) sang 5 mức của feature quang_duong."""
+    return str(pd.cut([km], DIST_BINS, labels=DIST, right=False)[0])
+
+
+def peak_of(hour):
+    """Tên khung cao điểm chứa giờ `hour` (giờ thập phân), hoặc None nếu ngoài cao điểm."""
+    return next((name for name, a, b in PEAKS if a <= hour < b), None)
+
+
+def bus_period_of(hour):
+    """File GTFS ứng với giờ đi (am / md / pm), hoặc None nếu ngoài giờ có dữ liệu xe buýt."""
+    return next((p for p, a, b in BUS_PERIODS if a <= hour < b), None)
 
 
 def load_raw():

@@ -1,0 +1,8 @@
+# Theme của web demo (Streamlit đọc file này khi chạy `streamlit run demo\app.py` từ assignment\w1). Giữ giống bản ở D:\CaoHoc\DWDM\.streamlit\config.toml
+[theme]
+base = "light"
+primaryColor = "#0F766E"
+backgroundColor = "#F7FAF9"
+secondaryBackgroundColor = "#E3EFED"
+textColor = "#1F2A2E"
+font = "sans serif"

@@ -1,9 +1,9 @@
 # AI-LOG – nhật ký làm việc của AI (w1)
 
 > Mọi thứ trong file này là **ghi chú của AI**, không phải kết quả chính thức của nhóm.
-> Cập nhật cuối: 15/11/2026 (01:15). **Session mới: đọc mục 0 trước**, rồi mục 2 (vướng) và mục 4 (việc tiếp theo).
+> Cập nhật cuối: 16/12/2026 (hướng A: chế độ Người dùng, dữ liệu xe buýt GTFS, huấn luyện lại; báo cáo đã sửa Chương 4). **Session mới: đọc mục 0 trước**, rồi mục 2 (vướng) và mục 4 (việc tiếp theo).
 
-## 0. Hiện trạng (15/11/2026) – đọc trước khi tiếp tục
+## 0. Hiện trạng (16/12/2026) – đọc trước khi tiếp tục
 
 **Ưu tiên hiện tại: bài nhóm.** Bài cá nhân (`baitapcanhan/`) tạm gác; người dùng sẽ tự yêu cầu khi cần (còn thiếu lời giải Bài 6, 7, 8, 11, 12, 13, 19 trong `giaibaitap.docx`).
 
@@ -15,14 +15,18 @@
 
 | Hạng mục | Trạng thái | Nơi lưu |
 | --- | --- | --- |
-| Web demo (Streamlit) | **Demo chính thức** để báo cáo; người dùng đã chạy được trên máy và duyệt giao diện qua nhiều vòng | `demo/app.py`, `demo/common.py`, `demo/train.py`, `demo/artifacts/`, theme `D:\CaoHoc\DWDM\.streamlit\config.toml` |
+| Web demo (Streamlit) | **Demo chính thức** để báo cáo; người dùng đã chạy được trên máy và duyệt giao diện qua nhiều vòng | `demo/app.py`, `demo/common.py`, `demo/train.py`, `demo/artifacts/`, theme `D:\CaoHoc\DWDM\.streamlit\config.toml` (bản sao giống hệt ở `w1\.streamlit\config.toml`) |
 | Thực nghiệm chọn thuộc tính (9/12/13) và chọn k | Xong (Ghi chú của AI) | `ai_notes/so_sanh_5nhan.py` + `_ketqua.json`, `ai_notes/chon_k.py` + `_ketqua.json` |
-| Báo cáo Word | **Bản viết đầy đủ** 28 trang, chờ người dùng đọc lại và bổ sung ảnh | `baocao/baocao-dwdm.docx`, nguồn dựng `baocao/_nguon/` |
+| Hướng A (16/12): chế độ Người dùng + xe buýt GTFS + huấn luyện lại | Code xong, đã test bằng `AppTest` trên bản sao; **chưa xem giao diện thật** (bấm bản đồ, vị trí nút chọn chế độ trên thanh tiêu đề) | `demo/user_mode.py`, `demo/goi_y.py`, `demo/prepare_gtfs.py`, `demo/data/gtfs/`, `demo/artifacts/bus.joblib` |
+| Báo cáo Word | **Bản viết đầy đủ**, đã sửa theo hướng A (16/12); chờ người dùng đọc lại và bổ sung ảnh | `baocao/baocao-dwdm.docx`, nguồn dựng `baocao/_nguon/` |
 | Bản nháp mục "Độ đo" | Đã đưa vào báo cáo (mục 1.4) | `bao_cao_nhap.md` |
+| File chạy nhanh (17/12) | Nhấp đúp là chạy web: tìm Python theo thứ tự `w1\.venv` → `D:\CaoHoc\DWDM\.venv` → `python` trên máy (người clone repo dùng `requirements.txt` đã chép vào `w1`); chỉ chạy `train.py` / `prepare_gtfs.py` khi thiếu `models.joblib` / `bus.joblib`. Đã thử: web trả về 200. Thông báo trong file viết không dấu để tránh lỗi bảng mã của cmd | `run_app.bat` |
 
 **Giao diện web hiện tại (người dùng đã duyệt, giữ nguyên trừ khi được yêu cầu):**
 - Thanh tiêu đề cố định nền teal; thanh tab kiểu tab trình duyệt (tab đang chọn nền trắng, nối liền khung nội dung, không viền/vạch trên, không bo góc thanh); dính dưới tiêu đề khi cuộn. Selector CSS dùng `[role="tab"]`, `aria-selected` (các `data-baseweb` không ăn ở Streamlit 1.66 của người dùng).
-- 6 tab, không đánh số, thứ tự: Dự đoán phương tiện · So sánh mô hình · Dữ liệu gốc · Làm sạch & chọn cột · Khám phá dữ liệu · Phương tiện thay thế khi cấm xe máy.
+- **Hai chế độ (16/12):** công tắc (switch) `st.toggle(key="che_do")` nằm trong `st.container(key="che_do_box", horizontal=True)`, CSS `.st-key-che_do_box` đặt cố định ở góc phải thanh tiêu đề (khung viên thuốc trắng mờ); hai bên là nhãn có icon "👤 Người dùng" và "🛠️ Kỹ thuật", nhãn đang chọn sáng và đậm (lớp `.mode-lbl.on`, tính từ `session_state` trước khi vẽ); thanh trượt tô vàng hổ phách khi bật (selector `[data-testid="stCheckbox"][data-selected] div:has(> div:empty)`, dựa trên cấu trúc React Aria của Streamlit 1.66, chưa xem thật). Tắt = **Người dùng** (mặc định), bật = Kỹ thuật. Chế độ Người dùng nằm trong `st.container(key="khung_nguoi_dung")` (khung trắng), không có tab; vẽ xong footer thì `st.stop()`.
+- Chế độ Kỹ thuật: 7 tab, không đánh số, thứ tự: Dự đoán phương tiện · So sánh mô hình · Dữ liệu gốc · Làm sạch & chọn cột · Khám phá dữ liệu · Phương tiện thay thế khi cấm xe máy · Dữ liệu người dùng.
+- Chế độ Người dùng: bản đồ folium (bấm đặt điểm đi rồi tự chuyển sang điểm đến) + chọn nhanh 9 địa điểm (`PLACES`), giờ xuất phát, mục đích, số chuyến/tuần, 9 ô thông tin cá nhân; kết quả: 3 ô số (gợi ý hệ thống / mô hình dự đoán / giờ đi), lý do, biểu đồ xác suất, bảng + bản đồ tuyến buýt, bảng thời gian tham khảo (travtime), form lưu phản hồi (bắt buộc đánh dấu đồng ý).
 - Tab Dự đoán: form 12 ô + chọn mô hình, nút **Dự đoán** và **Xóa** (về mặc định, ẩn kết quả); kết quả giữ trong `session_state` khi đổi tab.
 - Footer: dòng đậm "Kho dữ liệu và khai phá dữ liệu (CTH603) · Lớp CTHT33 · Nhóm 2", "Thành viên:" + danh sách (Lê Nguyễn Bảo Ngọc, Trần Thị Thanh Hằng); đường kẻ dọc ở giữa (không chạm mép); nguồn dữ liệu bên phải 2 hàng; không bo góc; luôn nằm đáy màn hình khi nội dung ngắn (không sinh thanh cuộn).
 - Chữ chú thích xám đậm `#4A5A60`; tiêu đề mục (subheader) 1,4rem; bảng tự cao vừa số dòng (`fit_height()`); `is_dark()` luôn trả False (theme cố định sáng).
@@ -32,7 +36,7 @@
 
 | Ngày | Nội dung |
 | --- | --- |
-| 31/10–01/11 | Khảo sát sơ bộ nhiều dataset (Coupon, dưới 10 feature, lương VN, dữ liệu VN khác) rồi chốt đề tài. Chi tiết ở `../w0/ai_notes/README.md`. |
+| 31/10–01/11 | Khảo sát sơ bộ nhiều dataset (Coupon, dưới 10 feature, lương VN, dữ liệu VN khác) rồi chốt đề tài. Chi tiết ở `../_bk/w0/ai_notes/README.md`. |
 | 01/11 | **Chốt đề tài:** dự đoán lựa chọn phương tiện của người đô thị bằng phân lớp; dữ liệu UTM-Hanoi 2021 (OSF, 26.106 × 56). Nhãn 4 lớp, 9 feature, cột lộ nhãn (`travtime`, tốc độ, `reason`, `freq_*`) không dùng. |
 | 01/11 | Dựng demo Streamlit (`demo/`) với 6 tab, kèm thí nghiệm rò rỉ nhãn. |
 | 13/11 | **Chốt bộ giải thuật:** kNN, Decision Tree, Random Forest. Bỏ Naive Bayes. |
@@ -46,7 +50,11 @@
 | 14/11 | **Cập nhật demo theo cấu hình người dùng chốt:** 5 nhãn, 12 feature, kNN `weights="distance"` k=5 (Decision Tree và Random Forest dùng chung bộ 12 feature, tham số như cũ). Sửa `common.py` (`LABELS`, `GROUP`, `FEATURES`, `KNN_K`, `KNN_WEIGHTS`, nhãn tiếng Việt cho 3 cột nhà ở), `train.py` (kNN cố định k=5, vẫn đo CV vài k để ghi báo cáo), `app.py` (form 12 ô, 5 màu, ma trận nhầm lẫn 5×5). Chạy lại `train.py` trong sandbox của AI và ghi `artifacts/` về máy. **Chưa mở được app bằng `streamlit`/`AppTest`** (sandbox không có streamlit); mới kiểm tra bằng cách nạp mô hình, dự đoán thử với giá trị mặc định của form và đối chiếu khóa trong `report.json` với những gì `app.py` đọc. |
 | 14/11 | **Web thành demo chính thức** theo yêu cầu người dùng: bỏ dòng "Demo của AI"; bố cục single page (6 tab cũ thành 6 mục nối tiếp); header cố định chứa tên đề tài và menu 6 mục (bấm để cuộn tới mục); footer ghi môn CTH603, lớp CTHT33, Nhóm 2, thành viên và nguồn dữ liệu; theme xanh lục đậm (teal, `#0F766E`) trong `.streamlit/config.toml` ở thư mục gốc. Nội dung các mục giữ nguyên. Đã chạy thử toàn bộ `app.py` với streamlit giả lập (không lỗi Python); **chưa xem giao diện thật** vì sandbox của AI không có streamlit. Người dùng muốn giữ đủ 6 mục và sẽ trao đổi thêm các chức năng. Bản nháp báo cáo (mục độ đo, vì sao không dùng RMSE/MAE) ở `bao_cao_nhap.md`. |
 | 14/11 | **Chỉnh giao diện lần 2** theo ảnh chụp và yêu cầu của người dùng: bỏ single page, quay lại dạng tab; thanh tiêu đề tối cố định, thanh tab nền sáng dính bên dưới, tab đang chọn nền teal chữ trắng; bỏ đánh số; đổi tên tab 6 thành "Phương tiện thay thế khi cấm xe máy"; thứ tự tab mới: Dự đoán phương tiện · So sánh mô hình · Dữ liệu gốc · Làm sạch & chọn cột · Khám phá dữ liệu · Phương tiện thay thế khi cấm xe máy; footer gọn (dòng in đậm môn · lớp · nhóm, danh sách thành viên, nguồn dữ liệu bên phải). Chạy thử bằng streamlit giả lập không lỗi; chưa xem giao diện thật. |
+| 16/12 | **Hướng A** (người dùng chọn sau khi xem phân tích khả thi; sao lưu trước: `assignment/_bk/w1_truoc_huongA_20261216/`). Thêm dữ liệu phụ GTFS xe buýt Hà Nội (World Bank, 3 file am/md/pm, `demo/data/gtfs/`) + `prepare_gtfs.py` → `artifacts/bus.joblib`; `goi_y.py` (tìm tuyến đi thẳng, bảng thời gian tham khảo từ travtime, luật giờ cao điểm `advise`, lưu/đọc CSV người dùng); `user_mode.py` (giao diện chế độ Người dùng + tab 7); `app.py` (nút chọn chế độ trên thanh tiêu đề, tab 7, nguồn GTFS ở tab Dữ liệu gốc và footer); `common.py` (`CITATION_BUS`, `PEAKS`, `BUS_PERIODS`, `PLACES`, `haversine_km`, `dist_band`, đường dẫn mới); `train.py` (tùy chọn `--kem-du-lieu-nguoi-dung`: thêm dòng người dùng hợp lệ vào tập train, test giữ nguyên, sao lưu mô hình gốc; ghi `user_rows`, `trained_at` vào report). Cài `folium==1.0.0`, `streamlit-folium==0.28.1` vào `.venv`, ghi `requirements.txt`. Test bằng `AppTest` trên bản sao trong scratchpad: 2 chế độ, gợi ý 7:30 / 14:00, lưu phản hồi, chặn điểm ngoài Hà Nội, 7 tab, huấn luyện lại, khôi phục: không lỗi. **Báo cáo đã sửa** (sao lưu `baocao/_bk/baocao-dwdm.truoc_huongA_20261216.docx`): Mở đầu mục tiêu 3; 4.1 (đoạn mở, danh sách file, Hình 4.1 vẽ lại bằng `_nguon/fig_h4_1_v2.py`); Bảng 4.1 thêm folium; 4.3 đoạn mở; mục mới 4.3.5, 4.3.6 với khung chờ ảnh Hình 4.5, 4.6 (đã thêm vào danh sách hình); 4.4; 4.5 thêm kịch bản Hoàn Kiếm → Bách khoa; Kết luận (kết quả, 3 hạn chế, 1 hướng phát triển); tài liệu tham khảo [6] GTFS, [7] OpenStreetMap; từ viết tắt GTFS. |
+| 16/12 | **Sửa giao diện theo ảnh chụp:** nút chọn chế độ thành công tắc có icon (👤 / 🛠️), canh giữa các phần tử; nút "Xóa hai điểm" không xóa marker trên bản đồ → đổi `key` của `st_folium` theo `u_map_ver` mỗi khi điểm đổi; chế độ Kỹ thuật bể layout (3 phần tử cao 0px phía trên gây thừa 48px, 7 tab tràn 192px) → lề âm `-1rem` cho 3 phần tử đó, tab đệm `9px 13px`, chữ `.92rem`, khoảng cách 3px, **đổi tên tab 7 thành "Dữ liệu người dùng"** (báo cáo, README, CLAUDE.md đã đổi theo). Thêm `?che_do=ky-thuat` để mở thẳng chế độ Kỹ thuật. **Cách AI tự xem giao diện thật:** chạy `streamlit run demo/app.py --server.port 8599 --server.headless true`, rồi script CDP (Chrome headless + thư viện `websockets` của `.venv`) chụp màn hình và đo DOM; script nằm ở scratchpad (`chup_web.py`), có thể viết lại. Đã đo: thanh tab ở 66px, vừa khít 1.120px; công tắc canh giữa. |
 | 15/11 | **Viết báo cáo `baocao/baocao-dwdm.docx`** (28 trang) theo khung của `baocao-sample.docx`: 2 bìa (tên đề tài mới), mục lục có số trang và liên kết, danh sách 13 bảng / 6 hình, từ viết tắt, Mở đầu, Chương 1–4, Kết luận, 5 tài liệu tham khảo. Số liệu lấy từ `demo/artifacts/report.json` (lần chạy 14/11) và `ai_notes/*.json`; 5 hình vẽ bằng matplotlib, Hình 4.2 là ảnh chụp tab Dự đoán của người dùng; Hình 4.3, 4.4 là khung chờ chèn ảnh chụp. Nguồn dựng ở `baocao/_nguon/`. Người dùng đã xóa dòng ghi chú đầu mục lục trước khi AI ghi bản này (bản mới không còn dòng đó). |
+| 16/12 | Theo yêu cầu người dùng: tạo `assignment/_bk/` và chuyển toàn bộ `w0/` vào `assignment/_bk/w0/` (chỉ là lưu trữ, code trong `w1/` không phụ thuộc `w0/`). Đã sửa đường dẫn trong CLAUDE.md, AI-LOG, `demo/README.md`, docstring `ai_notes/utm_hanoi_khao_sat.py`. |
+| 16/12 | Chép theme `.streamlit/config.toml` vào `w1/.streamlit/` (giữ bản ở thư mục gốc, hai bản phải giống nhau) để chạy được ngay từ `w1`: `streamlit run demo\app.py` (đã kích hoạt `.venv`). Code đọc dữ liệu/mô hình theo `__file__` nên không phụ thuộc thư mục đang đứng. |
 
 **Số đo của demo (tập test 4.860 chuyến, 14/11, 5 nhãn, 12 feature):**
 
@@ -62,6 +70,12 @@ Ghi chú: Random Forest ở `ai_notes/so_sanh_5nhan.py` cho 0,840 / 0,620 với 
 
 ## 2. Đang vướng / cần lưu ý
 
+- **Hướng A (16/12) – cần người dùng kiểm tra trên trình duyệt:** bấm lên bản đồ để đặt điểm (AppTest không giả lập được thành phần `st_folium`); vị trí và màu của nút chọn chế độ trên thanh tiêu đề (CSS `.st-key-che_do`, chưa xem thật); bản đồ cần Internet. Phải **tắt và chạy lại** `streamlit run` (đổi `common.py`, thêm module mới).
+- **Luật giờ cao điểm là quy ước của nhóm** (`PEAKS` = 6:30–9:00, 16:30–19:00 trong `common.py`); khảo sát không có giờ đi, GTFS là lịch kế hoạch 2018 với thời gian chạy và tần suất như nhau ở 3 khung (AI đã đo), nên không có dữ liệu kiểm chứng. Báo cáo ghi rõ ở 4.3.5 và Hạn chế.
+- **GTFS Hà Nội (World Bank, CC BY 4.0):** 112 tuyến, 7.670 trạm, lịch 2018 do Arup lập; tên trạm chỉ là mã (STOP_01_1_S1); chỉ tìm tuyến đi thẳng, đi bộ ≤ 600 m mỗi đầu (đường chim bay).
+- **Không chạy lại `train.py` đè lên `artifacts/` nếu chưa định cập nhật báo cáo:** chạy lại trên máy người dùng cho kNN 0,805 / 0,595 (bản 14/11 trong sandbox: 0,804 / 0,594; khác do xử lý hòa khoảng cách giữa hai môi trường), RF và DT giữ nguyên. Nút **Huấn luyện lại** trên web cũng ghi đè `artifacts/` (có sao lưu ở `artifacts/goc_chi_khao_sat/` và nút Khôi phục).
+- **Dữ liệu người dùng** `demo/data/du_lieu_nguoi_dung.csv` có tọa độ: đã thêm `w1/.gitignore` để không đẩy lên GitHub.
+
 - **Báo cáo còn thiếu (người dùng làm):** chèn ảnh chụp Hình 4.3 (tab So sánh mô hình) và Hình 4.4 (tab Khám phá dữ liệu), hiện là khung viền đứt; Hình 4.2 là ảnh chụp tab Dự đoán trước khi có nút Xóa, nên chụp lại; điền tên giảng viên hướng dẫn trên bìa; đọc lại văn phong; cập nhật mục lục trong Word (chuột phải → Update Field → Update entire table) vì số trang đo bằng LibreOffice.
 - **Hai lớp nhỏ dự đoán kém:** "Công cộng + taxi" F1 ~0,20–0,23, "Đi bộ" ~0,40–0,44 (bản 14/11). Chưa thử xử lý mất cân bằng (resampling, ngưỡng) trên bộ 5 nhãn; `class_weight="balanced"` chỉ thử trên bản 4 nhãn cũ (không cải thiện macro-F1).
 - **Nhãn tiếng Việt của 3 cột nhà ở là diễn giải tạm** (`HOUSE_TYPE`, `STATUS`, `TENURE` trong `common.py`), cần đối chiếu từ điển dữ liệu UTM-Hanoi. `so_huu_nha` đứng thứ 3 về độ quan trọng (0,112). Báo cáo đã ghi chú điều này ở mục 2.6.
@@ -70,13 +84,13 @@ Ghi chú: Random Forest ở `ai_notes/so_sanh_5nhan.py` cho 0,840 / 0,620 với 
 - **Màu thứ 5 (tím `#7a5cc7`) của biểu đồ chưa kiểm tra mù màu.**
 - **Môi trường của AI** không có streamlit, altair và mạng: AI chỉ kiểm tra `app.py` bằng bản giả lập; giao diện thật phải nhờ người dùng chạy và gửi ảnh chụp. Trình duyệt tích hợp không mở được `localhost:8501` (thử 14/11).
 - **Bản gốc `hn_survey_26k.csv`** để nguyên trong `demo/data/`; người dùng sẽ yêu cầu khi nào cần chuyển.
-- **Đính chính (13/11):** bản gốc OSF có **8 giá trị** ở cột nhãn `vehic` (7 là bản Kaggle). Một số ghi chú cũ trong `w0/ai_notes/` vẫn ghi "7 lớp", chưa sửa.
+- **Đính chính (13/11):** bản gốc OSF có **8 giá trị** ở cột nhãn `vehic` (7 là bản Kaggle). Một số ghi chú cũ trong `../_bk/w0/ai_notes/` vẫn ghi "7 lớp", chưa sửa.
 
 ## 3. Quyết định của người dùng
 
 **Đã chốt (14/11/2026)**
 - Tên đề tài: **"Hệ thống dự đoán lựa chọn phương tiện di chuyển của người dân đô thị dựa vào kỹ thuật phân lớp"** (có chữ "Hệ thống" ở đầu và "người dân đô thị"; người dùng xác nhận nguyên văn 14/11).
-- Các thư mục cũ trong `w0/` (`demo_luong`, `demo_coupon`, `ai_notes`): giữ lại, không xóa.
+- Các thư mục cũ trong `w0/` (`demo_luong`, `demo_coupon`, `ai_notes`): giữ lại, không xóa. Từ 16/12 toàn bộ `w0/` nằm ở `assignment/_bk/w0/`.
 - Vị trí dữ liệu gốc: để nguyên trong `demo/data/`.
 - Cách làm việc: không bắt buộc quy trình từng bước; AI phối hợp theo yêu cầu của người dùng.
 
@@ -87,6 +101,8 @@ Ghi chú: Random Forest ở `ai_notes/so_sanh_5nhan.py` cho 0,840 / 0,620 với 
 - Phần trình bày quá trình tìm hiểu từng giải thuật sẽ kèm số đo thử với 9 / 12 / 13 feature và nhiều k (3, 5, 11…): người dùng sẽ yêu cầu thêm sau. Số đo hiện có nằm ở `ai_notes/so_sanh_5nhan_ketqua.json` và `ai_notes/chon_k_ketqua.json`.
 
 ## 4. Công việc tiếp theo (người dùng quyết định làm gì trước)
+
+0. **Hướng A (16/12):** người dùng chạy web, thử bấm bản đồ và nút chọn chế độ, gửi ảnh chụp nếu cần chỉnh; chụp Hình 4.5 (chế độ Người dùng sau khi bấm Gợi ý) và Hình 4.6 (tab Dữ liệu người dùng) chèn vào báo cáo; trong Word: Ctrl+A rồi F9 để cập nhật mục lục và số trang ở danh sách bảng / hình.
 
 1. **Báo cáo:** người dùng đọc lại `baocao/baocao-dwdm.docx`, chèn ảnh chụp, nêu chỗ cần sửa; AI sửa đúng đoạn được yêu cầu (không dựng lại cả file, xem mục 8). Người dùng đã nói sẽ yêu cầu thêm phần trình bày quá trình tìm hiểu từng giải thuật với số đo 9/12/13 thuộc tính và nhiều k (3, 5, 11…): hiện báo cáo đã có Bảng 3.2 và Hình 3.1, có thể cần mở rộng.
 2. **Web:** người dùng đang duyệt và sẽ trao đổi thêm các chức năng cần thiết cho "hệ thống" (không muốn web quá đơn giản). Mỗi thay đổi giao diện ảnh hưởng mục 4.3 của báo cáo.
@@ -139,7 +155,7 @@ Mục tiêu: ra được một giá trị k (và cấu hình đi kèm) có căn 
 - Random Forest `class_weight="balanced"`: recall "Khác" 0,665 nhưng precision 0,300, accuracy 0,739 (giảm từ 0,805), macro-F1 0,652 (không cải thiện).
 - Script chẩn đoán: `chan_doan.py` nằm trong scratchpad của session (có thể đã mất); chạy lại bằng các bước ở mục 5 nếu cần.
 
-**Ghi chú đính chính:** lúc đầu AI nói "7 lớp"; đúng là 8 giá trị trong bản gốc OSF (7 là của bản Kaggle). Script `ai_notes/utm_hanoi_khao_sat.py` và ghi chú cũ trong `w0/ai_notes/README.md` vẫn còn chữ "7 lớp" (do khảo sát trên bản Kaggle), chưa sửa.
+**Ghi chú đính chính:** lúc đầu AI nói "7 lớp"; đúng là 8 giá trị trong bản gốc OSF (7 là của bản Kaggle). Script `ai_notes/utm_hanoi_khao_sat.py` và ghi chú cũ trong `../_bk/w0/ai_notes/README.md` vẫn còn chữ "7 lớp" (do khảo sát trên bản Kaggle), chưa sửa.
 
 **Quy ước làm việc đã chốt trong phiên này:** người dùng tự quyết định trực tiếp; không hỏi hay theo dõi việc "nhóm đã đồng ý chưa".
 
@@ -166,3 +182,6 @@ Báo cáo chứa số liệu **gõ cứng** của lần chạy 14/11/2026 (5 nh�
 | Giao diện `app.py` (tab, nút, bố cục) | Mục 4.1, 4.3 (Hình 4.2–4.4: chụp lại ảnh), 4.4 |
 | Thư viện / phiên bản (`requirements.txt`, `.venv`) | Mục 3.1, Bảng 4.1 |
 | Thông tin nhóm (`COURSE`, `CLASS_NAME`, `GROUP_NAME`, `MEMBERS` trong `common.py`) | Hai trang bìa |
+| Chế độ Người dùng (`user_mode.py`, `goi_y.py`: luật `advise`, ngưỡng đi bộ `MAX_WALK_M`, `PEAKS`, `PLACES`) | Mục 4.3.5, 4.5 (kịch bản Hoàn Kiếm → Bách khoa), Hình 4.5, Kết luận (hạn chế) |
+| Dữ liệu xe buýt (`data/gtfs/`, `prepare_gtfs.py`) | Mục 4.3.5, 4.1 (Hình 4.1), tài liệu tham khảo [6] |
+| Huấn luyện lại / tab 7 (`train.py --kem-du-lieu-nguoi-dung`, `render_user_data_tab`) | Mục 4.3.6, Hình 4.6 |

@@ -1,0 +1,10 @@
+# Dữ liệu người dùng nhập trên web (có tọa độ điểm đi / điểm đến): không đưa lên GitHub
+demo/data/du_lieu_nguoi_dung.csv
+# Bản sao mô hình gốc, tạo khi bấm "Huấn luyện lại" trên web
+demo/artifacts/goc_chi_khao_sat/
+# File biên dịch của Python
+__pycache__/
+# Môi trường ảo (mỗi máy tự tạo)
+.venv/
+# Bản sao báo cáo trước khi sửa (lịch sử đã có trong git)
+baocao/_bk/

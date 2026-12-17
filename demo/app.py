@@ -1,10 +1,13 @@
 ﻿# -*- coding: utf-8 -*-
 """Web demo: Hệ thống dự đoán lựa chọn phương tiện di chuyển của người dân đô thị (bản chính thức của nhóm).
-Bố cục: thanh tiêu đề cố định; thanh tab dính ngay dưới tiêu đề (bấm tab nào hiện tab đó, tab đang chọn được tô màu);
-footer ghi thông tin nhóm và nguồn dữ liệu.
+Bố cục: thanh tiêu đề cố định, bên phải có nút chọn chế độ (16/12/2026):
+  - Người dùng (mặc định): gợi ý phương tiện cho một chuyến đi, chọn điểm trên bản đồ (user_mode.py);
+  - Kỹ thuật: 6 tab dự đoán / mô hình / dữ liệu như trước + tab "Dữ liệu người dùng".
+Thanh tab dính ngay dưới tiêu đề; footer ghi thông tin nhóm và nguồn dữ liệu.
 
 Chạy (từ D:\\CaoHoc\\DWDM):
-    .venv/Scripts/python.exe assignment/w1/demo/train.py      # một lần, tạo artifacts/
+    .venv/Scripts/python.exe assignment/w1/demo/train.py          # một lần, tạo artifacts/models.joblib, report.json
+    .venv/Scripts/python.exe assignment/w1/demo/prepare_gtfs.py   # một lần, tạo artifacts/bus.joblib (xe buýt)
     .venv/Scripts/streamlit.exe run assignment/w1/demo/app.py
 """
 import json
@@ -18,8 +21,10 @@ import pandas as pd
 import streamlit as st
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import (CITATIONS, CLASS_NAME, COL_VI, COURSE, DATA_SCOPE, FEATURES, GROUP_NAME, KNN_K, KNN_WEIGHTS, LABELS,
-                    LABELS_SHORT, LEAK, MEMBERS, MODELS_PATH, OPTIONS, ORDINAL, REPORT_PATH, SOURCE_SHORT, TITLE)
+from common import (CITATION_BUS, CITATIONS, CLASS_NAME, COL_VI, COURSE, DATA_SCOPE, FEATURES, GROUP_NAME, KNN_K,
+                    KNN_WEIGHTS, LABELS, LABELS_SHORT, LEAK, MEMBERS, MODELS_PATH, OPTIONS, ORDINAL, REPORT_PATH,
+                    SOURCE_SHORT, TITLE)
+from user_mode import render_user_data_tab, render_user_mode
 
 st.set_page_config(page_title="Hệ thống dự đoán phương tiện di chuyển", layout="wide")
 
@@ -29,7 +34,8 @@ TITLE_H = 64  # chiều cao thanh tiêu đề cố định (px); thanh tab dính
 TOP_GAP = 2   # khoảng cách từ thanh tiêu đề tới thanh tab (px)
 # Thứ tự tab: chức năng chính trước, rồi kết quả mô hình, rồi dữ liệu theo đúng trình tự xử lý, cuối cùng là phân tích thêm
 TAB_NAMES = ["Dự đoán phương tiện", "So sánh mô hình", "Dữ liệu gốc", "Làm sạch & chọn cột", "Khám phá dữ liệu",
-             "Phương tiện thay thế khi cấm xe máy"]
+             "Phương tiện thay thế khi cấm xe máy", "Dữ liệu người dùng"]
+MODES = ["Người dùng", "Kỹ thuật"]  # nút chọn chế độ trên thanh tiêu đề
 
 CSS = f"""
 <style>
@@ -40,20 +46,58 @@ div[data-testid="stMainBlockContainer"], .block-container {{padding-top: {TITLE_
 /* Thanh tiêu đề cố định */
 .app-header {{position: fixed; top: 0; left: 0; right: 0; height: {TITLE_H}px; z-index: 999999; display: flex;
     align-items: center; background: linear-gradient(90deg, {PRIMARY_DARK}, {PRIMARY}); box-shadow: 0 2px 8px rgba(0,0,0,.2);}}
-.app-header .inner {{width: 100%; max-width: 1280px; margin: 0 auto; padding: 0 24px;}}
+.app-header .inner {{width: 100%; max-width: 1280px; margin: 0 auto; padding: 0 300px 0 24px;}}
+
+/* Công tắc chọn chế độ (st.toggle key="che_do" trong container key="che_do_box"): cố định ở góc phải thanh tiêu đề.
+   Tắt = Người dùng, bật = Kỹ thuật; nhãn hai bên có icon, nhãn của chế độ đang chọn sáng và đậm hơn. */
+.st-key-che_do_box {{position: fixed; top: {(TITLE_H - 42) // 2}px; right: 24px; height: 42px; z-index: 1000000;
+    width: auto !important; padding: 0 18px !important; gap: 12px !important; flex-wrap: nowrap !important;
+    display: flex !important; flex-direction: row !important; align-items: center !important;
+    justify-content: center !important; box-sizing: border-box;
+    background: rgba(255,255,255,.13); border: 1px solid rgba(255,255,255,.25); border-radius: 999px;}}
+/* Mọi lớp bọc của Streamlit bên trong: bỏ lề / chiều rộng tự giãn, canh giữa theo chiều dọc, cao bằng khung */
+.st-key-che_do_box > div, .st-key-che_do_box [data-testid="stElementContainer"],
+.st-key-che_do_box [data-testid="stMarkdown"], .st-key-che_do_box [data-testid="stMarkdownContainer"],
+.st-key-che_do_box [data-testid="stCheckbox"] {{width: auto !important; min-width: 0 !important; flex: 0 0 auto !important;
+    margin: 0 !important; padding: 0 !important; min-height: 0 !important; height: 100%;
+    display: flex !important; align-items: center !important;}}
+.st-key-che_do_box [data-testid="stMarkdownContainer"] p {{margin: 0 !important; line-height: 1 !important;}}
+/* Nhãn ẩn của công tắc vẫn chiếm chỗ bên phải: bỏ hẳn */
+.st-key-che_do_box [data-testid="stCheckbox"] [data-testid="stWidgetLabel"],
+.st-key-che_do_box [data-testid="stCheckbox"] [data-testid="stMarkdownContainer"] {{display: none !important;}}
+.st-key-che_do_box [data-testid="stCheckbox"] label {{margin: 0 !important; padding: 0 !important; gap: 0 !important;
+    min-height: 0 !important; display: flex !important; align-items: center !important;}}
+.mode-lbl {{display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: .95rem; line-height: 1;
+    font-weight: 500; color: rgba(255,255,255,.55); transition: color .2s;}}
+.mode-lbl .ico {{font-size: 1.15rem; filter: grayscale(.6); opacity: .7; transition: all .2s;}}
+.mode-lbl.on {{color: #FFFFFF; font-weight: 700;}}
+.mode-lbl.on .ico {{filter: none; opacity: 1; transform: scale(1.12);}}
+/* Thanh trượt của công tắc (div chứa nút tròn): nền trắng mờ khi tắt, vàng hổ phách khi bật cho nổi trên nền teal */
+.st-key-che_do_box [data-testid="stCheckbox"] div:has(> div:empty) {{background: rgba(255,255,255,.35) !important;}}
+.st-key-che_do_box [data-testid="stCheckbox"][data-selected] div:has(> div:empty) {{background: #F59E0B !important;}}
+.st-key-che_do_box [data-testid="stCheckbox"] div:empty {{background: #FFFFFF !important;}}
+
+/* Ba phần tử cao 0px phía trên nội dung (khối CSS, thanh tiêu đề fixed, khối công tắc fixed): Streamlit vẫn chèn
+   khoảng cách 1rem sau mỗi phần tử, đẩy thanh tab xuống thêm 48px. Bù lại bằng lề âm. */
+div[data-testid="stElementContainer"]:has(.css-holder), div[data-testid="stElementContainer"]:has(.app-header),
+div[data-testid="stLayoutWrapper"]:has(> .st-key-che_do_box) {{margin-bottom: -1rem !important;}}
+
+/* Chế độ Người dùng: khung nội dung trắng như khung tab */
+.st-key-khung_nguoi_dung {{background: #FFFFFF; border: 1px solid #C9E0DC; border-radius: 10px; padding: 20px 24px;
+    margin-top: 10px;}}
 .app-header .title {{font-size: 1.25rem; font-weight: 700; line-height: 1.25; color: #fff; letter-spacing: .2px;}}
 
 /* Thanh tab kiểu tab trình duyệt: tab đang chọn cùng nền với khung nội dung và nối liền với khung;
    các tab còn lại nền xanh nhạt nằm phía sau. Thanh tab dính dưới tiêu đề khi cuộn.
    Dùng thuộc tính ARIA (role, aria-selected) vì ổn định hơn các data-* nội bộ của Streamlit. */
-[role="tablist"] {{position: sticky; top: {TITLE_H}px; z-index: 999990; gap: 4px !important; padding: 6px 0 0 0;
+[role="tablist"] {{position: sticky; top: {TITLE_H}px; z-index: 999990; gap: 3px !important; padding: 6px 0 0 0;
     margin: 0 !important; background: #F7FAF9; border: none !important; border-bottom: 1px solid #C9E0DC !important;
     border-radius: 0; box-shadow: none;}}
 [data-baseweb="tab-highlight"], [data-baseweb="tab-border"] {{display: none !important;}}
-[role="tab"] {{height: auto !important; padding: 9px 18px !important; margin: 0 0 -1px 0 !important;
+[role="tab"] {{height: auto !important; padding: 9px 13px !important; margin: 0 0 -1px 0 !important;
     background: #E3EFED !important; border: 1px solid #C9E0DC !important; border-bottom: none !important;
     border-radius: 10px 10px 0 0 !important; transition: background .18s;}}
-[role="tab"] p {{font-size: .95rem; font-weight: 500; color: {PRIMARY_DARK} !important;}}
+[role="tab"] p {{font-size: .92rem; white-space: nowrap; font-weight: 500; color: {PRIMARY_DARK} !important;}}
 [role="tab"]:hover {{background: #D3E7E3 !important;}}
 [role="tab"]:focus-visible {{outline: 2px solid {PRIMARY}; outline-offset: -2px;}}
 [role="tab"][aria-selected="true"] {{background: #FFFFFF !important; box-shadow: none;
@@ -86,7 +130,7 @@ div[data-testid="stMarkdownContainer"]:has(> .app-footer), div[data-testid="stMa
 .app-footer .col.src {{flex: 1 1 auto; min-width: 0; font-size: .88rem; opacity: .92; align-self: center;}}
 </style>
 """
-st.markdown(CSS, unsafe_allow_html=True)
+st.markdown(CSS + '<div class="css-holder"></div>', unsafe_allow_html=True)
 
 
 # Bảng màu phân loại 5 lớp (thứ tự cố định). 4 màu đầu đã kiểm tra mù màu ở nền sáng và tối; màu thứ 5 (tím) thêm ngày 14/11, chưa kiểm tra
@@ -147,6 +191,18 @@ def stacked(data, order):
     return chart.properties(height=36 * data["giá trị"].nunique() + 40)
 
 
+def footer():
+    """Footer: thông tin nhóm + nguồn dữ liệu (bắt buộc ghi theo giấy phép CC BY 4.0)."""
+    source_html = re.sub(r"\[(.+?)\]\((.+?)\)", r'<a href="\2" target="_blank">\1</a>', SOURCE_SHORT)
+    source_html = source_html.replace("CC BY 4.0", "CC&nbsp;BY&nbsp;4.0")  # không để "4.0" rớt dòng một mình
+    members = "".join(f"<li>{m}</li>" for m in MEMBERS)
+    st.markdown(f'''<div class="app-footer">
+<div class="col"><b>{COURSE} · {CLASS_NAME} · {GROUP_NAME}</b><br>Thành viên:<ul>{members}</ul></div>
+<div class="vline"></div>
+<div class="col src">{source_html}</div>
+</div>''', unsafe_allow_html=True)
+
+
 if not (os.path.exists(MODELS_PATH) and os.path.exists(REPORT_PATH)):
     st.error("Chưa có mô hình. Chạy train.py trước:")
     st.code(".venv/Scripts/python.exe assignment/w1/demo/train.py")
@@ -158,6 +214,28 @@ eda = report["eda"]
 # ---------------------------------------------------------------- thanh tiêu đề + thanh tab
 st.markdown(f'<div class="app-header"><div class="inner"><div class="title">{TITLE}</div></div></div>',
             unsafe_allow_html=True)
+# Công tắc chọn chế độ: tắt = Người dùng, bật = Kỹ thuật. Trạng thái lấy từ session_state (đã cập nhật trước khi
+# script chạy lại) để tô sáng đúng nhãn ngay cả khi nhãn bên trái được vẽ trước công tắc.
+# Mở thẳng chế độ Kỹ thuật bằng địa chỉ ...:8501/?che_do=ky-thuat (tiện khi demo); chỉ áp dụng lần đầu mở trang.
+if "che_do" not in st.session_state and st.query_params.get("che_do") == "ky-thuat":
+    st.session_state["che_do"] = True
+ky_thuat = st.session_state.get("che_do", False)
+with st.container(key="che_do_box", horizontal=True, vertical_alignment="center", gap="small", width="content"):
+    st.markdown(f'<span class="mode-lbl {"" if ky_thuat else "on"}"><span class="ico">👤</span>{MODES[0]}</span>',
+                unsafe_allow_html=True, width="content")
+    st.toggle("Chế độ Kỹ thuật", key="che_do", label_visibility="collapsed")
+    st.markdown(f'<span class="mode-lbl {"on" if ky_thuat else ""}"><span class="ico">🛠️</span>{MODES[1]}</span>',
+                unsafe_allow_html=True, width="content")
+mode = MODES[1] if st.session_state["che_do"] else MODES[0]
+
+# ---------------------------------------------------------------- chế độ Người dùng
+if mode == "Người dùng":
+    with st.container(key="khung_nguoi_dung"):
+        render_user_mode(models, best, hbar)
+    footer()
+    st.stop()
+
+# ---------------------------------------------------------------- chế độ Kỹ thuật
 tab = dict(zip(TAB_NAMES, st.tabs(TAB_NAMES)))
 
 # ---------------------------------------------------------------- Dự đoán phương tiện
@@ -237,6 +315,8 @@ with tab["Dữ liệu gốc"]:
     c[3].metric("Thời gian đi lớn nhất", f"{num(eda['travtime_max'])} phút")
     st.subheader("Nguồn dữ liệu")
     st.markdown(DATA_SCOPE + "\n\n" + "\n".join(f"{i}. {c}" for i, c in enumerate(CITATIONS, 1)))
+    st.markdown("**Dữ liệu phụ cho chế độ Người dùng** (không dùng để huấn luyện): lịch xe buýt Hà Nội dạng GTFS, "
+                "112 tuyến, 7.670 trạm, 3 khung giờ sáng / trưa / chiều.\n\n" + f"{len(CITATIONS) + 1}. {CITATION_BUS}")
 
     st.subheader("Mẫu dữ liệu gốc (12 trong 56 cột)")
     st.dataframe(pd.DataFrame(eda["sample"]), hide_index=True)
@@ -302,12 +382,7 @@ with tab["Phương tiện thay thế khi cấm xe máy"]:
     st.caption(f"Tính trên {num(ban['n_moto'])} người đang đi xe máy. Mỗi người được chọn nhiều phương án, nên tổng "
                "lớn hơn 100%. Đây chỉ là phần mô tả dữ liệu (EDA), không đưa vào mô hình.")
 
-# ---------------------------------------------------------------- nguồn dữ liệu (bắt buộc ghi theo giấy phép CC BY 4.0)
-source_html = re.sub(r"\[(.+?)\]\((.+?)\)", r'<a href="\2" target="_blank">\1</a>', SOURCE_SHORT)
-source_html = source_html.replace("CC BY 4.0", "CC&nbsp;BY&nbsp;4.0")  # không để "4.0" rớt dòng một mình
-members = "".join(f"<li>{m}</li>" for m in MEMBERS)
-st.markdown(f'''<div class="app-footer">
-<div class="col"><b>{COURSE} · {CLASS_NAME} · {GROUP_NAME}</b><br>Thành viên:<ul>{members}</ul></div>
-<div class="vline"></div>
-<div class="col src">{source_html}</div>
-</div>''', unsafe_allow_html=True)
+with tab["Dữ liệu người dùng"]:
+    render_user_data_tab(report, num)
+
+footer()

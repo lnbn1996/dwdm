@@ -3,7 +3,7 @@
 GHI CHÚ CỦA AI - khảo sát sơ bộ dataset "Vehicle at Ha Noi" (khảo sát UTM-Hanoi) (01/11/2026).
 Bài toán: dự đoán phương tiện của chuyến đi chính. Chỉ để đánh giá độ khả thi, không phải kết quả chính thức.
 
-Chạy (từ D:/CaoHoc/DWDM):  .venv/Scripts/python.exe assignment/w0/ai_notes/utm_hanoi_khao_sat.py <đường dẫn dataHN.csv>
+Chạy (từ D:/CaoHoc/DWDM):  .venv/Scripts/python.exe assignment/w1/ai_notes/utm_hanoi_khao_sat.py <đường dẫn dataHN.csv>
 """
 import sys
 import warnings
